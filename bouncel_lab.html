@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小球弹跳物理模拟</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        canvas {
+            border: 2px solid #333;
+            border-radius: 8px;
+            background-color: #fff;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .info {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .info p {
+            margin: 5px 0;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <h1>小球弹跳物理模拟</h1>
+    <canvas id="canvas" width="800" height="600"></canvas>
+    <div class="info">
+        <p>点击画布任意位置生成新的小球</p>
+        <p>小球受重力影响，与边界发生弹性碰撞</p>
+    </div>
+
+    <script>
+        // 获取 Canvas 元素和上下文
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 物理参数
+        const gravity = 0.5; // 重力加速度
+        const bounceCoeff = 0.9; // 垂直方向弹跳系数（能量损耗）
+
+        // 小球类
+        class Ball {
+            constructor(x, y, radius, color, velocityX, velocityY) {
+                this.x = x; // x 坐标
+                this.y = y; // y 坐标
+                this.radius = radius; // 半径
+                this.color = color; // 颜色
+                this.velocityX = velocityX; // x 方向速度
+                this.velocityY = velocityY; // y 方向速度
+                this.rotation = 0; // 旋转角度
+                this.rotationSpeed = (Math.random() - 0.5) * 0.1; // 旋转速度
+            }
+
+            // 更新小球状态
+            update() {
+                // 应用重力
+                this.velocityY += gravity;
+
+                // 更新位置
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+
+                // 更新旋转角度
+                this.rotation += this.rotationSpeed;
+
+                // 边界碰撞检测和处理
+                this.checkBoundaryCollision();
+            }
+
+            // 边界碰撞检测
+            checkBoundaryCollision() {
+                // 左右墙壁碰撞（完全弹性）
+                if (this.x - this.radius <= 0) {
+                    this.x = this.radius;
+                    this.velocityX = -this.velocityX;
+                } else if (this.x + this.radius >= canvas.width) {
+                    this.x = canvas.width - this.radius;
+                    this.velocityX = -this.velocityX;
+                }
+
+                // 地面碰撞（有能量损耗）
+                if (this.y + this.radius >= canvas.height) {
+                    this.y = canvas.height - this.radius;
+                    this.velocityY = -this.velocityY * bounceCoeff;
+
+                    // 当速度足够小时，停止运动（防止无限弹跳）
+                    if (Math.abs(this.velocityY) < 0.1) {
+                        this.velocityY = 0;
+                    }
+                }
+
+                // 天花板碰撞（完全弹性）
+                if (this.y - this.radius <= 0) {
+                    this.y = this.radius;
+                    this.velocityY = -this.velocityY;
+                }
+            }
+
+            // 绘制小球
+            draw() {
+                ctx.save(); // 保存当前绘制状态
+
+                // 平移到小球中心
+                ctx.translate(this.x, this.y);
+
+                // 旋转
+                ctx.rotate(this.rotation);
+
+                // 绘制小球
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+
+                // 绘制小球上的标记（用于显示旋转效果）
+                ctx.beginPath();
+                ctx.arc(0, -this.radius * 0.7, this.radius * 0.15, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.fill();
+
+                ctx.restore(); // 恢复绘制状态
+            }
+        }
+
+        // 小球数组
+        const balls = [];
+
+        // 生成随机小球
+        function createRandomBall(x = null, y = null) {
+            const radius = Math.random() * 20 + 10; // 10-30 像素
+            const color = `hsl(${Math.random() * 360}, 70%, 60%)`; // 随机颜色
+            const velocityX = (Math.random() - 0.5) * 8; // 随机 x 速度
+            const velocityY = (Math.random() - 0.5) * 4; // 随机 y 速度
+
+            // 如果没有提供位置，则在顶部随机位置生成
+            const spawnX = x !== null ? x : Math.random() * (canvas.width - radius * 2) + radius;
+            const spawnY = y !== null ? y : radius;
+
+            return new Ball(spawnX, spawnY, radius, color, velocityX, velocityY);
+        }
+
+        // 初始化 6 个小球
+        function init() {
+            for (let i = 0; i < 6; i++) {
+                balls.push(createRandomBall());
+            }
+        }
+
+        // 动画循环
+        function animate() {
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 更新和绘制所有小球
+            balls.forEach(ball => {
+                ball.update();
+                ball.draw();
+            });
+
+            // 请求下一帧动画
+            requestAnimationFrame(animate);
+        }
+
+        // 点击画布生成新小球
+        canvas.addEventListener('click', (e) => {
+            // 获取点击位置相对于 Canvas 的坐标
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            // 创建新小球并添加到数组
+            balls.push(createRandomBall(x, y));
+        });
+
+        // 初始化并启动动画
+        init();
+        animate();
+    </script>
+</body>
+</html>
